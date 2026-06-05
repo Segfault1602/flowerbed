@@ -15,7 +15,9 @@
             "name": "Cortex Debug",
             "openOCDLaunchCommands": [
                 "init",
-                "reset init"
+                "reset init",
+                "arm semihosting enable",
+                "gdb_breakpoint_override hard"
             ],
             "preLaunchTask": "CMake: build",
             "preRestartCommands": [
@@ -24,6 +26,26 @@
                 "monitor reset"
             ],
             "request": "launch",
+            "servertype": "openocd",
+            "showDevDebugOutput": "none",
+            "svdFile": "${workspaceRoot}/.vscode/STM32H750x.svd",
+            "type": "cortex-debug"
+        },
+        {
+            "configFiles": [
+                "interface/stlink.cfg",
+                "target/stm32h7x.cfg"
+            ],
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceRoot}/build/Debug/daisy_firmware.elf",
+            "interface": "swd",
+            "name": "Cortex Debug (Attach)",
+            "openOCDLaunchCommands": [
+                "init",
+                "gdb_breakpoint_override hard"
+            ],
+            "preLaunchTask": "Program",
+            "request": "attach",
             "servertype": "openocd",
             "showDevDebugOutput": "none",
             "svdFile": "${workspaceRoot}/.vscode/STM32H750x.svd",

@@ -1,13 +1,21 @@
 #include <daisy_patch.h>
 
-using namespace daisy;
+#include "trice.h"
 
+#include "allocator.hpp"
+#include "delay.hpp"
+
+using namespace daisy;
+using namespace flowerbed;
 // ################ Globals ################
 daisy::DaisyPatch gPatch;
+CpuLoadMeter gCpuLoadMeter;
+dsp::Delay gDelay;
+
 // #########################################
 
 // ################ Constants ###############
-constexpr size_t kBlockSize = 48;
+constexpr size_t kBlockSize = 4;
 constexpr size_t kNumChannels = 4;
 // ##########################################
 
@@ -16,6 +24,7 @@ constexpr size_t kNumChannels = 4;
  */
 void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, size_t size)
 {
+    gCpuLoadMeter.OnBlockStart();
     float ctrlVal[4];
     for (int i = 0; i < 4; i++)
     {
@@ -23,12 +32,26 @@ void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
         ctrlVal[i] = gPatch.controls[i].Process();
     }
 
-    for (size_t n = 0; n < kNumChannels; n++)
+    // std::span<const float> input_span(in[0], size);
+    // std::span<float> output_span(out[0], size);
+    // gDelay.Process(input_span, output_span);
+
+    for (auto i = 0u; i < kNumChannels; ++i)
     {
-        for (size_t i = 0; i < size; i++)
+        for (auto j = 0u; j < size; ++j)
         {
-            out[n][i] = in[n][i];
+            out[i][j] = in[i][j];
         }
+    }
+
+    gCpuLoadMeter.OnBlockEnd();
+
+    uint32_t now = daisy::System::GetNow();
+    static uint32_t lastUpdate = 0;
+    if (now - lastUpdate >= 1000)
+    {
+        lastUpdate = now;
+        TRice(iD(1288), "msg:Cpu usage: %.2f%%\n", aFloat(gCpuLoadMeter.GetAvgCpuLoad()));
     }
 }
 
@@ -40,14 +63,28 @@ int main(void)
 {
     gPatch.Init();
 
+    TriceInit();
+
+    TRice(iD(7988), "msg:Flowerbed initialized\n");
+
+    auto my_buffer = flowerbed::allocate(32768);
+
+    gDelay.Initialize(my_buffer, 0);
+
     gPatch.StartAdc();
     gPatch.SetAudioBlockSize(kBlockSize);
-
+    gCpuLoadMeter.Init(gPatch.AudioSampleRate(), gPatch.AudioBlockSize());
     gPatch.StartAudio(AudioCallback);
 
     while (true)
     {
-        gPatch.DisplayControls(false);
+        // gPatch.DisplayControls(true);
+
+        daisy::Rectangle rect(10, 10, 100, 100);
+        gPatch.display.SetCursor(rect.GetX(), rect.GetY());
+        gPatch.display.WriteString("Hello", Font_6x8, true);
+
+        gPatch.display.Update();
 
         gPatch.DelayMs(10);
     };

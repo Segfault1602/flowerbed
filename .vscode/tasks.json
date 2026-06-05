@@ -1,8 +1,102 @@
 {
     // See https://go.microsoft.com/fwlink/?LinkId=733558
     // for the documentation about the tasks.json format
+    //
     "version": "2.0.0",
     "tasks": [
+        {
+            "type": "shell",
+            "label": "Program",
+            "command": "openocd",
+            "args": [
+                "-s", "/usr/share/openocd/scripts",
+                "-f", "interface/stlink.cfg",
+                "-f", "./stm32h7_custom.cfg",
+                "-c", "program ./build/Debug/daisy_firmware.bin 0x90040000 verify reset exit"
+            ],
+            "dependsOn": ["CMake: build"],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "RTT Server",
+            "command": "openocd",
+            "args": [
+                "-s", "/usr/share/openocd/scripts",
+                "-f", "interface/stlink.cfg",
+                "-f", "target/stm32h7x.cfg",
+                "-c", "gdb_port disabled",
+                "-c", "tcl_port disabled",
+                "-c", "telnet_port disabled",
+                "-c", "init",
+                "-c", "rtt setup 0x20000000 0x20000 \"SEGGER RTT\"",
+                "-c", "rtt start",
+                "-c", "rtt server start 9090 0"
+            ],
+            "isBackground": true,
+            "presentation": {
+                "group": "rtt",
+                "panel": "dedicated",
+                "reveal": "always"
+            },
+            "problemMatcher": {
+                "pattern": {
+                    "regexp": "^(Error|Warn).*: (.+)$",
+                    "severity": 1,
+                    "message": 2
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^Open On-Chip Debugger",
+                    "endsPattern": "Listening on port 9090 for rtt connections"
+                }
+            }
+        },
+        {
+            "label": "Trice Log",
+            "command": "trice",
+            "args": [
+                "log",
+                "-p", "TCP4",
+                "-args", "localhost:9090",
+                "-pf", "none",
+                "-d16",
+                "-ts", "ms",
+                "-prefix", "trice: ",
+                "-i", "./trice/til.json",
+                "-li", "./trice/li.json"
+            ],
+            "dependsOn": ["RTT Server"],
+            "presentation": {
+                "group": "rtt",
+                "panel": "dedicated",
+                "reveal": "always"
+            },
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "Program-bootloader",
+            "command": "openocd",
+            "args": [
+                "-s", "/usr/share/openocd/scripts",
+                "-f", "interface/stlink.cfg",
+                "-f", "target/stm32h7x.cfg",
+                "-c", "program ./bootloader/dsy_bootloader_v6_4-extdfu-10ms.bin 0x08000000 verify reset exit"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Flash All",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "CMake: build",
+                "Program-bootloader",
+                "Program"
+            ],
+            "problemMatcher": []
+        },
         {
             "type": "cmake",
             "label": "CMake: build",
@@ -10,25 +104,13 @@
             "targets": [
                 "all"
             ],
-            "group": "build",
+            "preset": "__defaultBuildPreset__",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
             "problemMatcher": [],
             "detail": "CMake template build task"
-        },
-        {
-            "type": "shell",
-            "label": "Program",
-            "command": "openocd",
-            "args": [
-                "-s",
-                "/usr/local/share/openocd/scripts",
-                "-f",
-                "interface/stlink.cfg",
-                "-f",
-                "target/stm32h7x.cfg",
-                "-c",
-                "'program ./build/Debug/daisy_firmware.elf verify reset exit'"
-            ],
-            "problemMatcher": []
         }
     ]
 }

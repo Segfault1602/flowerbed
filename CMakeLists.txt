@@ -10,22 +10,58 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(daisy)
 
+FetchContent_Declare(
+    trice
+    GIT_REPOSITORY https://github.com/rokath/trice.git
+    GIT_TAG v1.2.4
+)
+FetchContent_MakeAvailable(trice)
+
 # Our project declaration
 project(daisy_firmware VERSION 0.0.1)
 
 set(FIRMWARE_NAME ${CMAKE_PROJECT_NAME})
 set(FIRMWARE_SOURCES src/main.cpp
+                     src/delay.cpp
+                     src/trice_glue.cpp
                      # add more source files here
 )
-set(DAISY_STORAGE flash) # other options are "qspi" and "sram"
+set(DAISY_STORAGE sram) # other options are "qspi" and "sram"
 set(DAISY_GENERATE_BIN TRUE)
 
 # DaisyProject.cmake uses FIRMWARE_NAME and FIRMWARE_SOURCES to create a target
 # called ${FIRMWARE_NAME}
 include(DaisyProject)
 
-target_include_directories(${FIRMWARE_NAME} PUBLIC include)
+target_include_directories(${FIRMWARE_NAME} PRIVATE src include ${trice_SOURCE_DIR}/src)
 target_compile_features(${FIRMWARE_NAME} PUBLIC cxx_std_23)
+
+target_sources(${FIRMWARE_NAME} PRIVATE
+    ${trice_SOURCE_DIR}/src/SEGGER_RTT.c
+    ${trice_SOURCE_DIR}/src/trice.c
+    ${trice_SOURCE_DIR}/src/trice8.c
+    ${trice_SOURCE_DIR}/src/trice16.c
+    ${trice_SOURCE_DIR}/src/trice32.c
+    ${trice_SOURCE_DIR}/src/trice64.c
+    ${trice_SOURCE_DIR}/src/triceX0.c
+    ${trice_SOURCE_DIR}/src/triceStackBuffer.c
+)
+
+find_program(TRICE_EXECUTABLE trice REQUIRED)
+add_custom_target(trice_insert ALL
+    COMMAND ${TRICE_EXECUTABLE} insert
+        -src ${CMAKE_CURRENT_SOURCE_DIR}/src
+        -src ${CMAKE_CURRENT_SOURCE_DIR}/include
+        -til ${CMAKE_CURRENT_SOURCE_DIR}/trice/til.json
+        -li  ${CMAKE_CURRENT_SOURCE_DIR}/trice/li.json
+    BYPRODUCTS
+        ${CMAKE_CURRENT_SOURCE_DIR}/trice/til.json
+        ${CMAKE_CURRENT_SOURCE_DIR}/trice/li.json
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMENT "trice insert: assigning IDs to bare TRice() calls"
+    VERBATIM
+)
+add_dependencies(${FIRMWARE_NAME} trice_insert)
 
 set_target_properties(
   ${FIRMWARE_NAME}
