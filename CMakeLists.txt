@@ -10,6 +10,18 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(daisy)
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Our project declaration
+project(daisy_firmware VERSION 0.0.1)
+
+set(FIRMWARE_NAME ${CMAKE_PROJECT_NAME})
+
+if(TEST_BUILD)
+add_subdirectory(tests)
+return()
+endif()
+
 FetchContent_Declare(
     trice
     GIT_REPOSITORY https://github.com/rokath/trice.git
@@ -17,15 +29,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(trice)
 
-# Our project declaration
-project(daisy_firmware VERSION 0.0.1)
+# FetchContent_Declare(
+#     cmsis-dsp
+#     GIT_REPOSITORY https://github.com/ARM-software/CMSIS-DSP.git
+#     GIT_TAG v1.17.0
+# )
+# set(CMSISCORE ${daisy_SOURCE_DIR}/Drivers/CMSIS_5/Core)
+# FetchContent_MakeAvailable(cmsis-dsp)
 
-set(FIRMWARE_NAME ${CMAKE_PROJECT_NAME})
-set(FIRMWARE_SOURCES src/main.cpp
-                     src/delay.cpp
-                     src/trice_glue.cpp
-                     # add more source files here
-)
 set(DAISY_STORAGE sram) # other options are "qspi" and "sram"
 set(DAISY_GENERATE_BIN TRUE)
 
@@ -37,6 +48,21 @@ target_include_directories(${FIRMWARE_NAME} PRIVATE src include ${trice_SOURCE_D
 target_compile_features(${FIRMWARE_NAME} PUBLIC cxx_std_23)
 
 target_sources(${FIRMWARE_NAME} PRIVATE
+    src/main.cpp
+    src/delay.cpp
+    src/array_math.cpp
+    src/trice_glue.cpp
+    include/allocator.hpp
+    include/audio_buffer.hpp
+    include/delay.hpp
+    include/delaybank.hpp
+    include/fdn.hpp
+    include/matrix_math.hpp
+    include/parallel_gains.hpp
+    include/array_math.hpp
+)
+
+target_sources(${FIRMWARE_NAME} PRIVATE
     ${trice_SOURCE_DIR}/src/SEGGER_RTT.c
     ${trice_SOURCE_DIR}/src/trice.c
     ${trice_SOURCE_DIR}/src/trice8.c
@@ -46,6 +72,8 @@ target_sources(${FIRMWARE_NAME} PRIVATE
     ${trice_SOURCE_DIR}/src/triceX0.c
     ${trice_SOURCE_DIR}/src/triceStackBuffer.c
 )
+
+target_link_libraries(${FIRMWARE_NAME} PRIVATE CMSISDSP)
 
 find_program(TRICE_EXECUTABLE trice REQUIRED)
 add_custom_target(trice_insert ALL

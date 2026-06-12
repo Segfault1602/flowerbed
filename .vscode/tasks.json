@@ -54,6 +54,55 @@
             }
         },
         {
+            "type": "shell",
+            "label": "Program - Release",
+            "command": "openocd",
+            "args": [
+                "-s", "/usr/share/openocd/scripts",
+                "-f", "interface/stlink.cfg",
+                "-f", "./stm32h7_custom.cfg",
+                "-c", "program ./build/Release/daisy_firmware.bin 0x90040000 verify reset exit"
+            ],
+            "dependsOn": ["CMake: build"],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "RTT Server",
+            "command": "openocd",
+            "args": [
+                "-s", "/usr/share/openocd/scripts",
+                "-f", "interface/stlink.cfg",
+                "-f", "target/stm32h7x.cfg",
+                "-c", "gdb_port disabled",
+                "-c", "tcl_port disabled",
+                "-c", "telnet_port disabled",
+                "-c", "init",
+                "-c", "rtt setup 0x20000000 0x20000 \"SEGGER RTT\"",
+                "-c", "rtt start",
+                "-c", "rtt server start 9090 0"
+            ],
+            "isBackground": true,
+            "presentation": {
+                "group": "rtt",
+                "panel": "dedicated",
+                "reveal": "always"
+            },
+            "problemMatcher": {
+                "pattern": {
+                    "regexp": "^(Error|Warn).*: (.+)$",
+                    "severity": 1,
+                    "message": 2
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^Open On-Chip Debugger",
+                    "endsPattern": "Listening on port 9090 for rtt connections"
+                }
+            }
+        },
+        {
             "label": "Trice Log",
             "command": "trice",
             "args": [

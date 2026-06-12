@@ -16,7 +16,6 @@
             "openOCDLaunchCommands": [
                 "init",
                 "reset init",
-                "arm semihosting enable",
                 "gdb_breakpoint_override hard"
             ],
             "preLaunchTask": "CMake: build",
